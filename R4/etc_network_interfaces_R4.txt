@@ -1,0 +1,51 @@
+# This file describes the network interfaces available on your system
+# and how to activate them. For more information, see interfaces(5).
+
+source /etc/network/interfaces.d/*
+
+# The loopback network interface
+auto lo
+iface lo inet loopback
+
+auto eth4
+iface eth4 inet static
+        address 10.0.2.2
+        netmask 255.255.255.252
+#        post-up ip route replace default via 10.0.2.1 dev eth4 metric 100
+#       post-down ip route del default via 10.0.2.1 dev eth4 metric 100
+
+
+auto eth5
+iface eth5 inet static
+        address 10.0.4.2
+        netmask 255.255.255.252
+#      post-up ip route replace default via 10.0.4.1 dev eth6 metric 200
+#     post-down ip route del default via 10.0.4.1 dev eth6 metric 200
+
+
+
+# Subred F - Soporte (125 equipos)
+auto eth1
+iface eth1 inet static
+        address 10.0.13.1
+        netmask 255.255.255.128
+
+# Subred G - Creditos (75 equipos)
+auto eth2
+iface eth2 inet static
+        address 10.0.14.1
+        netmask 255.255.255.128
+
+
+# Subred H - Call Center (200 equipos)
+auto eth3
+iface eth3 inet static
+        address 10.0.15.1
+        netmask 255.255.255.0
+
+# Subred I - Camaras (5 equipos)
+auto eth0
+iface eth0 inet static
+        address 10.0.16.1
+        netmask 255.255.255.248
+
