@@ -1,0 +1,71 @@
+#!/bin/bash
+
+# Define rutas b\E1sicas de ejecuci\F3n para asegurar que iptables funcione correctamente
+
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+
+# Limpia todas las reglas existentes en la tabla filter
+
+iptables -F
+
+# D -> Wordpress en DMZ
+
+iptables -A FORWARD -s 10.0.9.0/27 -d 10.0.8.2 -p tcp --dport 80 -j ACCEPT
+
+# D -> Wordpress en CMS
+
+iptables -A FORWARD -s 10.0.9.0/27 -d 10.0.11.2 -p tcp --dport 80 -j ACCEPT
+
+# Pol\EDtica por defecto: bloquear todo el tr\E1fico que pasa por el router (FORWARD)
+
+iptables -P FORWARD DROP
+
+# Permite tr\E1fico de conexiones ya establecidas o relacionadas
+# (respuestas a conexiones iniciadas previamente)
+
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# Permitir que el router responda a ping (ICMP) desde los gateways
+
+iptables -A INPUT -p icmp -s 10.0.0.1 -j ACCEPT   # Gateway principal R1
+iptables -A INPUT -p icmp -s 10.0.3.2 -j ACCEPT   # Gateway de respaldo R3
+
+# ================================
+
+# REGLAS DE ACCESO ENTRE REDES
+
+# ================================
+
+# Red C (administradores) puede acceder a:
+
+iptables -A FORWARD -s 10.0.12.0/28 -d 10.0.9.0/27 -j ACCEPT   # Acceso a usuarios (D)
+iptables -A FORWARD -s 10.0.12.0/28 -d 10.0.10.0/29 -j ACCEPT  # Acceso a impresoras (E)
+
+# Red D (usuarios) puede acceder a impresoras
+
+iptables -A FORWARD -s 10.0.9.0/27 -d 10.0.10.0/29 -j ACCEPT
+
+# Red F (departamento de soporte) puede acceder a:
+
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.9.0/27 -j ACCEPT   # Usuarios
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.10.0/29 -j ACCEPT  # Impresoras
+
+# Red G y H (departamento de creditos y departamento de call center) puede acceder a:
+
+iptables -A FORWARD -s 10.0.14.0/25 -d 10.0.10.0/29 -j ACCEPT
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.10.0/29 -j ACCEPT
+
+# ================================
+
+# REGLAS DE BLOQUEO
+
+# ================================
+
+# Red I (camaras) no puede acceder a:
+
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.9.0/27 -j DROP # Usuarios
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.10.0/29 -j DROP # Impresoras
+
+# Impresoras (E) NO pueden iniciar conexi\F3n hacia usuarios (D)
+
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.9.0/27 -j DROP
