@@ -1,0 +1,48 @@
+1. Instalar servidor web
+
+apt update
+apt install apache2 -y
+
+2. Ver estatus apache
+
+systemctl status apache2
+
+
+3. Instalar dependencias
+apt install mariadb-server php php-mysql libapache2-mod-php -y
+
+4. Configurar base de datos
+mysql -u root
+
+    CREATE DATABASE cms;
+    CREATE USER 'cmsuser'@'localhost' IDENTIFIED BY '1234';
+    GRANT ALL PRIVILEGES ON cms.* TO 'cmsuser'@'localhost';
+    FLUSH PRIVILEGES;
+    EXIT;
+
+5. Descargar WordPress
+cd /var/www/html
+apt install wget -y
+wget https://wordpress.org/latest.tar.gz
+tar -xvzf latest.tar.gz
+mv wordpress/* .
+
+6. Dar permisos
+chown -R www-data:www-data /var/www/html
+chmod -R 755 /var/www/html
+
+7. Configuracion inicial de WordPress
+- Acceso desde navegador:
+
+http://10.0.11.2
+
+
+- Configuración:
+
+Base de datos: cms
+Usuario: cmsuser
+Contraseña: 1234
+Host: localhost
+
+Reiniciar servicio web:
+systemctl restart apache2

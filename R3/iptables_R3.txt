@@ -1,0 +1,58 @@
+#!/bin/bash
+
+#limpiar tablas o reglas de acceso anteriores
+iptables -F
+
+#acceso a traves del puerto 80 de C->A
+iptables -A FORWARD -s 10.0.12.0/27 -d 10.0.8.2 -p tcp --dport 80 -j ACCEPT 
+
+iptables -P FORWARD DROP
+
+#permitir trafico existente
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+#administradores (C) -> todos
+iptables -A FORWARD -s 10.0.12.0/28 -j ACCEPT
+
+#acceso a subred B (CMS Corporativo)
+#D->B
+iptables -A FORWARD -s 10.0.9.0/27 -d 10.0.11.0/24 -j ACCEPT
+#F->B
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.11.0/24 -j ACCEPT
+#G->B
+iptables -A FORWARD -s 10.0.14.0/25 -d 10.0.11.0/24 -j ACCEPT
+#H->B
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.11.0/24 -j ACCEPT
+
+#camaras acceden a  B (cms corporativo)
+#iptables -A FORWARD -s 10.0.16.0/24 -d 10.0.11.0/24 -j ACCEPT
+
+#impresoras acceden a C (admins) 
+#iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.11.0/24 -j ACCEPT
+
+#F->E
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.10.0/29 -j ACCEPT
+#G->E
+iptables -A FORWARD -s 10.0.14.0/25 -d 10.0.10.0/29 -j ACCEPT
+#H->E
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.10.0/29 -j ACCEPT
+#F->A
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.8.0/24 -j ACCEPT
+#G->A
+iptables -A FORWARD -s 10.0.14.0/25 -d 10.0.8.0/24 -j ACCEPT
+#H->A
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.8.0/24 -j ACCEPT
+
+#Bloqueos hacia B
+#E(impresoras)->B
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.11.0/24 -j DROP
+#camaras hacia B
+#iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.11.0/24 -j DROP
+
+#Bloqueos hacia C
+#B no accede a C
+iptables -A FORWARD -s 10.0.11.0/24 -d 10.0.12.0/28 -j DROP
+#impresoras hacia C
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.12.0/28 -j DROP
+#camaras hacia C
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.12.0/28 -j DROP

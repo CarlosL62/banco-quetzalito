@@ -1,0 +1,44 @@
+    auto lo
+    iface lo inet loopback
+
+    # Interfaz principal hacia R1
+    auto enp1s0
+    iface enp1s0 inet static
+        post-up /root/firewall.sh
+        address 10.0.1.2
+        netmask 255.255.255.252
+
+        up ip route add 10.0.8.0/24 via 10.0.1.1
+
+    # Interfaz 2 usb_1 hacia R2
+    auto enp8s0
+    iface enp8s0 inet static
+        address 10.0.3.2
+        netmask 255.255.255.252
+
+        up ip route add 10.0.9.0/27 via 10.0.3.1
+        up ip route add 10.0.10.0/29 via 10.0.3.1
+
+    # Interfaz 3 usb_2 hacia R4
+    auto enp7s0
+    iface enp7s0 inet static
+        address 10.0.4.1
+        netmask 255.255.255.252
+
+        up ip route add 10.0.9.0/29 via 10.0.3.1
+        up ip route add 10.0.13.0/25 via 10.0.4.2
+        up ip route add 10.0.14.0/25 via 10.0.4.2
+        up ip route add 10.0.15.0/24 via 10.0.4.2
+        up ip route add 10.0.16.0/29 via 10.0.4.2
+
+    #subred B
+    auto enp9s0
+    iface enp9s0 inet static
+        address 10.0.11.1
+        netmask 255.255.255.0
+
+    #subred C
+    auto enp10s0
+    iface enp10s0 inet static
+        address 10.0.12.1
+        netmask 255.255.255.240
