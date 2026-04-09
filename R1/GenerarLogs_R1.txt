@@ -1,0 +1,46 @@
+#!/bin/bash
+# generar-logs.sh — ajustado al formato de Debian con rsyslog
+
+LOG_DIR="/var/log/banco"
+sudo mkdir -p $LOG_DIR
+
+# Crear archivos si no existen
+sudo touch $LOG_DIR/access.log
+sudo touch $LOG_DIR/error.log
+
+echo "Monitoreando tráfico... (Ctrl+C para detener)"
+echo "access.log → $LOG_DIR/access.log"
+echo "error.log  → $LOG_DIR/error.log"
+echo "---"
+
+sudo tail -f /var/log/kern.log | while read linea; do
+
+  # Conexiones ACEPTADAS → access.log
+  if echo "$linea" | grep -q "FIREWALL-ACCEPT"; then
+    FECHA=$(date '+%Y-%m-%d %H:%M:%S')
+    SRC=$(echo "$linea" | grep -oP 'SRC=\K[\d.]+')
+    DST=$(echo "$linea" | grep -oP 'DST=\K[\d.]+')
+    ENTRADA="[$FECHA] [src:$SRC] [dst:$DST]"
+    echo "$ENTRADA"
+    echo "$ENTRADA" | sudo tee -a $LOG_DIR/access.log > /dev/null
+  fi
+
+  # Conexiones RECHAZADAS → error.log
+  if echo "$linea" | grep -q "FIREWALL-DROP"; then
+    FECHA=$(date '+%Y-%m-%d %H:%M:%S')
+    SRC=$(echo "$linea" | grep -oP 'SRC=\K[\d.]+')
+    DST=$(echo "$linea" | grep -oP 'DST=\K[\d.]+')
+    DPT=$(echo "$linea" | grep -oP 'DPT=\K[\d.]+')
+
+    if [ -n "$DPT" ]; then
+      TIPO="ACCESO DENEGADO"
+    else
+      TIPO="FALLA DE CONEXIÓN"
+    fi
+
+    ENTRADA="[$FECHA] [src:$SRC] [dst:$DST] $TIPO"
+    echo "$ENTRADA"
+    echo "$ENTRADA" | sudo tee -a $LOG_DIR/error.log > /dev/null
+  fi
+
+done

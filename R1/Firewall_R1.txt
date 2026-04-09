@@ -1,0 +1,141 @@
+#!/bin/bash
+# Firewall R1 — Banco Quetzalito
+# Alumno: Julian Reyes
+
+# ============================================================
+# LIMPIAR REGLAS ANTERIORES
+# ============================================================
+iptables -F
+iptables -t nat -F
+iptables -X
+
+# ============================================================
+# POLÍTICAS POR DEFECTO
+# ============================================================
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT ACCEPT
+
+# ============================================================
+# LOOPBACK
+# ============================================================
+iptables -A INPUT -i lo -j ACCEPT
+
+# ============================================================
+# CONEXIONES ESTABLECIDAS
+# ============================================================
+iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+iptables -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+# ============================================================
+# ADMINISTRADORES (PRIORIDAD ALTA)
+# Acceso total a todas las redes (incluye SSH a otros routers)
+# ============================================================
+iptables -A FORWARD -s 10.0.12.0/28 -j ACCEPT
+iptables -A INPUT -s 10.0.12.0/28 -p tcp --dport 22 -j ACCEPT
+
+# ============================================================
+# NAT — salida a internet
+# ============================================================
+iptables -t nat -A POSTROUTING -o enp10s0 -j MASQUERADE
+
+# ============================================================
+# DMZ — WordPress accesible por HTTP
+# ============================================================
+
+# BLOQUEOS específicos
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.8.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.8.2 -p tcp --dport 80 -j DROP
+
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.8.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.8.2 -p tcp --dport 80 -j DROP
+
+iptables -A FORWARD -s 10.0.11.0/24 -d 10.0.8.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.11.0/24 -d 10.0.8.2 -p tcp --dport 80 -j DROP
+
+# CMS protegido
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.11.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.10.0/29 -d 10.0.11.2 -p tcp --dport 80 -j DROP
+
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.11.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.16.0/29 -d 10.0.11.2 -p tcp --dport 80 -j DROP
+
+# ===== NUEVO 08/04 =====
+# WIFI (NAT desde Debian)
+iptables -A FORWARD -s 192.168.122.0/24 -d 10.0.8.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-ACCEPT: " --log-level 6
+iptables -A FORWARD -s 192.168.122.0/24 -d 10.0.8.2 -p tcp --dport 80 -j ACCEPT
+iptables -A FORWARD -s 192.168.122.0/24 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 192.168.122.0/24 -j DROP
+# ===== NUEVO 08/04 =====
+
+# PERMITIR acceso a WordPress
+iptables -A FORWARD -d 10.0.8.2 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-ACCEPT: " --log-level 6
+iptables -A FORWARD -d 10.0.8.2 -p tcp --dport 80 -j ACCEPT
+
+# RESPUESTA del servidor
+iptables -A FORWARD -s 10.0.8.2 -p tcp --sport 80 -j ACCEPT
+
+# ============================================================
+# DMZ NO puede iniciar conexiones internas
+# ============================================================
+iptables -A FORWARD -s 10.0.8.0/24 -d 10.0.0.0/8 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.8.0/24 -d 10.0.0.0/8 -j DROP
+
+# ============================================================
+# WIFI — solo HTTP hacia WordPress - Comentado 08/04 (Pruebas WiFi)
+# ============================================================
+#iptables -A FORWARD -s 10.0.7.0/24 -d 10.0.8.2 -p tcp --dport 80 -j ACCEPT
+#iptables -A FORWARD -s 10.0.7.0/24 -j DROP
+
+# ============================================================
+# REGLAS ENTRE SUBREDES
+# ============================================================
+
+#Log para CMS
+iptables -A FORWARD -d 10.0.11.0/24 -p tcp --dport 80 -j LOG --log-prefix "FIREWALL-ACCEPT: " --log-level 6
+
+# D → E y B
+iptables -A FORWARD -s 10.0.9.0/27  -d 10.0.10.0/29 -j ACCEPT
+iptables -A FORWARD -s 10.0.9.0/27  -d 10.0.11.0/24 -j ACCEPT
+
+# F → D, G, H
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.9.0/27  -j ACCEPT
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.14.0/25 -j ACCEPT
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.15.0/24 -j ACCEPT
+
+# H → F
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.13.0/25 -j ACCEPT
+
+# F, G, H → E y B
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.10.0/29 -j ACCEPT
+iptables -A FORWARD -s 10.0.14.0/25 -d 10.0.10.0/29 -j ACCEPT
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.10.0/29 -j ACCEPT
+
+iptables -A FORWARD -s 10.0.13.0/25 -d 10.0.11.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.0.14.0/25 -d 10.0.11.0/24 -j ACCEPT
+iptables -A FORWARD -s 10.0.15.0/24 -d 10.0.11.0/24 -j ACCEPT
+
+# ============================================================
+# IoT — NO pueden salir
+# ============================================================
+iptables -A FORWARD -s 10.0.10.0/29 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.10.0/29 -j DROP
+
+iptables -A FORWARD -s 10.0.16.0/29 -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -s 10.0.16.0/29 -j DROP
+
+# ============================================================
+# PING solo routers vecinos
+# ============================================================
+iptables -A INPUT -p icmp -s 10.0.0.2 -j ACCEPT
+iptables -A INPUT -p icmp -s 10.0.1.2 -j ACCEPT
+iptables -A INPUT -p icmp -s 10.0.2.2 -j ACCEPT
+
+# ============================================================
+# LOG + DROP FINAL
+# ============================================================
+iptables -A FORWARD -j LOG --log-prefix "FIREWALL-DROP: " --log-level 4
+iptables -A FORWARD -j DROP
+
+echo "=== Firewall R1 aplicado correctamente ==="
+iptables -L FORWARD -v --line-numbers
